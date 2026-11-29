@@ -153,17 +153,17 @@ let AC=null;
 const ac=()=>{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();return AC};
 const hz=m=>440*Math.pow(2,(m-69)/12);
 const TYPES={piano:"ピアノ風",soft:"やさしい",chip:"ピコピコ",marimba:"木琴"};
-function tone(m,t0,dur,vol,force){if(!S.set.se&&!force)return;const c=ac(),g=c.createGain(),v=(vol||.3)*S.set.vol;g.connect(c.destination);
+function tone(m,t0,dur,vol,force){if(!S.set.se&&!force)return;if(!(window.AudioContext||window.webkitAudioContext))return;const c=ac(),g=c.createGain(),v=(vol||.3)*S.set.vol;g.connect(c.destination);
  const ty=S.set.type,o=c.createOscillator();o.frequency.value=hz(m);
  o.type=ty==="chip"?"square":ty==="soft"||ty==="marimba"?"sine":"triangle";o.connect(g);
  if(ty==="piano"){const o2=c.createOscillator(),g2=c.createGain();o2.type="sine";o2.frequency.value=hz(m)*2;g2.gain.value=.25;o2.connect(g2);g2.connect(g);o2.start(t0);o2.stop(t0+dur+.05)}
  const dd=ty==="marimba"?Math.min(dur,.35):dur,pk=ty==="chip"?v*.5:v;
  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(pk,t0+(ty==="soft"?.04:.01));g.gain.exponentialRampToValueAtTime(.0005,t0+dd);
  o.start(t0);o.stop(t0+dd+.05)}
-function seq(notes,gap,vol,force){const c=ac();let t=c.currentTime+.02;notes.forEach(n=>{if(n!==null)tone(n,t,gap*2.2,vol,force);t+=gap})}
+function seq(notes,gap,vol,force){if(!(window.AudioContext||window.webkitAudioContext))return;const c=ac();let t=c.currentTime+.02;notes.forEach(n=>{if(n!==null)tone(n,t,gap*2.2,vol,force);t+=gap})}
 function playMelody(mel,bpm){const c=ac();let t=c.currentTime+.1;const b=60/bpm;mel.forEach(([m,d])=>{if(m)tone(m,t,d*b*.95,.3,true);t+=d*b})}
 const SE={
- tap:()=>tone(84,ac().currentTime,.06,.12),
+ tap:()=>{if(window.AudioContext||window.webkitAudioContext)tone(84,ac().currentTime,.06,.12)},
  ok:k=>seq([72+k,76+k,79+k],.07,.28),
  ng:()=>{seq([62,59],.12,.22)},
  dk:()=>seq([67,64],.1,.18),
@@ -464,17 +464,18 @@ const h=(tag,attrs,...kids)=>{const e=document.createElement(tag);for(const k in
 const card=(...k)=>h("div",{cls:"card"},h("span",{cls:"tape"}),...k);
 const bar=(p,id)=>h("div",{cls:"bar"},h("i",{style:`width:${p}%`,...(id?{id}:{})}));
 function toast(t){const e=h("div",{cls:"toast pop"},t);document.body.append(e);setTimeout(()=>e.remove(),2200)}
-let cur="home",subjSel=0;
+let cur="home",subjSel=null;
 function go(t){cur=t;NORUBY=false;try{speechSynthesis.cancel()}catch(e){}
  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
  V.innerHTML="";({home,songs,records,settings})[t]();window.scrollTo(0,0)}
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>go(b.dataset.t));
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{if(b.dataset.t==="home"&&cur==="home")subjSel=null;go(b.dataset.t)});
 
 function cond(){const m=load("michishirube-v1");if(!m||!m.days)return null;const d=new Date(),k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
  const r=m.days[k];return r?Math.min(r.b||3,r.m||3):null}
 
 /* ===== まなぶ（ホーム） ===== */
 function home(){
+ if(subjSel!==null)return subjectView();
  const T=totals(),L=level(T.st),c=cond();
  const gd=guideToday();if(gd)V.append(card(h("div",{cls:"small"},"きょうの案内役："+gd.role),bubble(gd,"normal",pick(gd.tips))));
  const nxt=L.next?L.next[0]-T.st:0;
@@ -495,6 +496,11 @@ function home(){
  tabs.append(h("div",{cls:"small",style:"margin:4px 0"},"🌸 中1の新しい単元"),h("div",{cls:"subjects"},SUBJECTS.map((s,i)=>s.review?null:mk(s,i))),
   h("div",{cls:"small",style:"margin:12px 0 4px"},"🌱 小学校のふりかえり"),h("div",{cls:"subjects",style:"grid-template-columns:repeat(auto-fit,minmax(110px,1fr))"},SUBJECTS.map((s,i)=>s.review?mk(s,i):null)));
  V.append(card(h("h2",{},"教科をえらぶ"),tabs));
+
+ if(S.sessions>0&&S.sessions%3===0&&S.fbAt!==S.sessions)V.prepend(feedbackCard(true));
+}
+
+function subjectView(){
  const s=SUBJECTS[subjSel],list=h("div",{});
  s.units.forEach(u=>{const r=rec(s,u),p=pct(s,u);
   list.append(h("div",{cls:"unit",on:{click:()=>startUnit(s,u,"auto")}},
@@ -503,10 +509,17 @@ function home(){
    h("div",{style:"grid-column:1/3"},bar(p)),
    u.pre?h("div",{cls:"small",style:"grid-column:1/3"},"土台：",u.pre.map(k=>{const f=findUnit(k);if(!f)return null;const v=starsOf(f.s,f.u);return h("span",{style:"margin-right:8px"},grade(f.s)+" "+f.u.title+" ",h("span",{cls:"stars",style:"font-size:.8rem",html:starHTML(v)}))})):null,
    h("div",{cls:"small",style:"grid-column:1/3"},r.tries?`できた ${r.solved.length}／${u.qs.length}問`+(r.solved.length<u.qs.length?`　→ のこり${u.qs.length-r.solved.length}問だけ出るよ`:"　ぜんぶできた！"):"まだ　（はじめは全部の問題が出るよ）")))});
- V.append(card(h("h2",{},s.name),list));
- if(S.sessions>0&&S.sessions%3===0&&S.fbAt!==S.sessions)V.prepend(feedbackCard(true));
-}
-
+ let st=0,mx=0;s.units.forEach(u=>{st+=starsOf(s,u);mx+=3});
+ const sb=stumbles()[0];
+ V.append(h("div",{cls:"card",style:"padding:10px 14px"},
+  h("div",{cls:"row",style:"justify-content:space-between"},
+   h("button",{cls:"mini",on:{click:()=>{subjSel=null;go("home")}}},"← 教科をえらぶ"),
+   h("span",{cls:"stars",style:"font-size:.95rem"},`★${st}／${mx}`)),
+  h("div",{cls:"row",style:"margin-top:6px;gap:6px"},h("span",{cls:"chip",style:"background:"+s.color},s.name.replace(/（.*/,"")),h("b",{},grade(s)||""),h("span",{cls:"small"},s.review?"ふりかえり":"新しい単元")),
+  bar(Math.round(st/mx*100)),
+  sb&&!s.review?h("div",{cls:"note",style:"margin-top:8px"},h("span",{},`「${sb.f.u.title}」をかためると楽になりそう。`),h("button",{cls:"mini",style:"margin-left:6px",on:{click:()=>startUnit(sb.f.s,sb.f.u,"auto")}},"のぞく")):null,
+  list));
+ window.scrollTo(0,0)}
 /* ===== 出題 ===== */
 function startUnit(s,u,mode,opt){
  const r=rec(s,u);let order;
