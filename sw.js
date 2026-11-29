@@ -1,6 +1,6 @@
 // 妙音のしらべ：ネットなしでも動かすための仕組み
 // index.html を直したら、下の VERSION の数字を1つ上げてからアップロードしてください。
-const VERSION="v2";
+const VERSION="v3";
 const CACHE="myoon-shirabe-"+VERSION;
 const FILES=["./", "./index.html", "./manifest.webmanifest", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./chars/athena.webp", "./chars/athena_cheer.webp", "./chars/athena_happy.webp", "./chars/ikeda.webp", "./chars/ikeda2.webp", "./chars/ikeda2_cheer.webp", "./chars/ikeda2_happy.webp", "./chars/ikeda_cheer.webp", "./chars/ikeda_happy.webp", "./chars/ino.webp", "./chars/ino_cheer.webp", "./chars/ino_happy.webp", "./chars/makiguchi.webp", "./chars/makiguchi_cheer.webp", "./chars/makiguchi_happy.webp", "./chars/makino.webp", "./chars/makino_cheer.webp", "./chars/makino_happy.webp", "./chars/manjiro.webp", "./chars/manjiro_cheer.webp", "./chars/manjiro_happy.webp", "./chars/michizane.webp", "./chars/michizane_cheer.webp", "./chars/michizane_happy.webp", "./chars/saras.webp", "./chars/saras_cheer.webp", "./chars/saras_happy.webp", "./chars/seki.webp", "./chars/seki_cheer.webp", "./chars/seki_happy.webp", "./chars/shiki.webp", "./chars/shiki_cheer.webp", "./chars/shiki_happy.webp", "./chars/toda.webp", "./chars/toda_cheer.webp", "./chars/toda_happy.webp"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
